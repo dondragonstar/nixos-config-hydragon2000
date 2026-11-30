@@ -42,9 +42,10 @@ sort_by_usage = true
 
 [theme]
 mode            = "dark"
-source          = "builtin"
-builtin         = "Tokyo-Night"
-pure_black_dark = false
+source          = "wallpaper"
+builtin         = "Eldritch"
+wallpaper_scheme = "m3-content"
+pure_black_dark = true
 
 # ── Bars ──────────────────────────────────────────────────────────────────────
 # Two bars:
@@ -55,9 +56,9 @@ pure_black_dark = false
 order = ["main"]
 
 [bar.main]
-position           = "left"
+position           = "top"
 layer              = "overlay"
-thickness          = 52
+thickness          = 42
 background_opacity = 1.0
 radius             = 0
 radius_top_left    = 0
@@ -112,7 +113,7 @@ empty_color        = "secondary"
 # into one icon, so the strip cannot grow without bound as apps pile up.
 [widget.taskbar]
 show_all_outputs          = true
-icon_scale                = 1.15
+icon_scale                = 1.30
 item_spacing              = 4
 show_active_indicator     = true
 active_indicator_color    = "primary"

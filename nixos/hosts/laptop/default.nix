@@ -28,39 +28,55 @@
     };
   };
 
-  # GRUB bootloader (switched from systemd-boot — os-prober auto-detects
-  # Windows on its separate ESP, nvme0n1p1/UUID 8CD9-0CA4, so no F12 needed).
-  # The Graphite GRUB theme is vendored at ../../graphite-grub (default grey
-  # colorway, 1080p variant), packaged the same way as future-cursors.
-  boot.loader.grub = {
+  # ─── Bootloader: systemd-boot ────────────────────────────────────────────
+  # systemd-boot is a text-only UEFI menu, so there is no second graphical
+  # stage to hand over from: the screen is already black when Plymouth's genix
+  # spin starts. The menu appears for `boot.loader.timeout` seconds; hold
+  # Space while powering on to keep it open, and press "e" on an entry to
+  # edit its kernel command line.
+  boot.loader.systemd-boot = {
     enable = true;
-    device = "nodev";
-    efiSupport = true;
-    useOSProber = true;
     configurationLimit = 5;
-    theme = pkgs.runCommand "graphite-grub" {
-      preferLocalBuild = true;
-      allowSubstitutes = false;
-    } ''
-      cp -r ${../../graphite-grub} $out
-    '';
+    consoleMode = "max"; # native panel mode, handed to i915/Plymouth
+    editor = true; # rescue hatch: "e" edits an entry
+
+    # Windows is on its own ESP (nvme0n1p1, UUID 8CD9-0CA4) and systemd-boot
+    # can only read the ESP it is installed on, so chain-load it through the
+    # EDK2 UEFI shell instead of using GRUB/os-prober.
+    #
+    # One-time discovery of the handle:
+    #   1. rebuild + reboot, pick "EDK2 UEFI Shell" from the menu
+    #   2. run `map -c`; try `ls HD0xN:\EFI` for each entry
+    #   3. the one containing `Microsoft` is the Windows ESP
+    #   4. boot it by hand with `HD0xN:\EFI\Microsoft\Boot\Bootmgfw.efi`
+    #   5. put that handle in place of the placeholder below and rebuild:
+    #        windows."11".efiDeviceHandle = "HD0xN";
+    #
+    # Until then Windows is still reachable from the firmware boot menu (F12).
+    edk2-uefi-shell.enable = true;
+    # windows."11".efiDeviceHandle = "HD0xN";
   };
-  # Removable-path insurance: a second GRUB at EFI/BOOT/BOOTX64.EFI, which
-  # the firmware's fallback path picks up even if NVRAM gets wiped (firmware
-  # update / CMOS reset). Requires canTouchEfiVariables to be OFF — NixOS
-  # then never writes NVRAM itself; the boot order stays as set manually
-  # via efibootmgr (Boot0003 GRUB first; Boot0000 systemd-boot stays as
-  # the rescue entry and is NOT deleted).
-  boot.loader.grub.efiInstallAsRemovable = true;
-  boot.loader.efi.canTouchEfiVariables = false;
-  boot.loader.efi.efiSysMountPoint = "/boot";
+
+  # Keep NVRAM untouched (firmware updates wipe it); the boot order is set
+  # manually. After the first switch, put the systemd-boot entry first:
+  #   sudo efibootmgr -o 0000,0002,0003
+  # 0000 = Linux Boot Manager (systemd-boot), 0002 = Windows,
+  # 0003 = NixOS-boot (GRUB, left in place as the rescue entry).
+  boot.loader.efi = {
+    canTouchEfiVariables = false;
+    efiSysMountPoint = "/boot";
+  };
+
+  boot.loader.timeout = 5;
+
+  environment.systemPackages = [ pkgs.efibootmgr ];
 
   boot = {
     consoleLogLevel = 3;
     initrd.verbose = false;
     # Load the Intel KMS driver in the initrd so the display is already on
     # i915 before plymouthd starts. Otherwise simpledrm owns the screen
-    # first and i915 takes over mid-splash (screen off/on + stale GRUB
+    # first and i915 takes over mid-splash (screen off/on + stale bootloader
     # framebuffer flashes).
     initrd.kernelModules = [ "i915" ];
     kernelParams = [
