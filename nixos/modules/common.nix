@@ -34,7 +34,7 @@ in
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 3d";
+    options = "--delete-older-than 7d";
   };
 
   # Display manager: COSMIC greeter (sole greeter; SDDM removed due to
@@ -99,8 +99,32 @@ in
     "flakes"
   ];
 
+  # Third-party binary caches. `extra-` keeps the default cache.nixos.org
+  # substituter and key.
+  #   ayugram-desktop: AyuGram Desktop (its flake advertises this via nixConfig,
+  #                    but the daemon ignores untrusted flake config).
+  #   noctalia:        Noctalia + Luciole; `cachix` branches are built by CI.
+  nix.settings.extra-substituters = [
+    "https://ayugram-desktop.cachix.org"
+    "https://noctalia.cachix.org"
+  ];
+  nix.settings.extra-trusted-public-keys = [
+    "ayugram-desktop.cachix.org-1:AZ5EqHrJsAKL5YkZYLPEsb1FdD9QlypUwQ0REcJftgA="
+    "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
+  ];
+
   # For the curl install of opencode
   programs.nix-ld.enable = true;
+
+  # ─── Containers (for the Nix lab) ────────────────────────────────────────
+  # Podman is the runtime; Nix builds the images (dockerTools). `dockerCompat`
+  # installs a `docker` command that is really podman, so Docker tutorials
+  # still work while you learn what the runtime is actually doing.
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+    # dockerSocket.enable = true; # only if a tool insists on the Docker socket
+  };
 
   # ─── Desktop / compositor ────────────────────────────────────────────────
   # MANGO!
@@ -161,7 +185,7 @@ in
       wget
       git
       rsync
-      ghostty
+      kitty
       curl
       fuzzel
       glib # gdbus, used by ~/.local/bin/mango-layout-osd
@@ -176,7 +200,6 @@ in
       power-profiles-daemon
       noctalia
       udiskie
-      xfconf
       gnome-themes-extra
       polkit_gnome
       lxsession
@@ -185,7 +208,20 @@ in
       btop
       onlyoffice-desktopeditors
       xwayland-satellite
-      rio
+      android-tools
+      # ── Nix lab tooling (28-day plan) ──────────────────────────────────
+      nix-tree            # explore a store path's closure
+      nix-output-monitor  # `nom build` — readable build output
+      nix-index           # `nix-locate` — which package owns a file
+      comma               # `, hello` — run a package without installing
+      skopeo              # inspect/copy OCI images
+      jq                  # JSON, for `nix eval --json`
+      yq                  # YAML, for compose files
+      gh                  # GitHub CLI for CI/PRs
+      nixos-shell         # quick disposable VM
+      nixos-generators    # iso/qcow2/raw images
+      nixfmt              # `nix fmt`
+      # devenv            # uncomment on Day 22 for the higher-level shell
     ];
 
   # ─── Fonts ───────────────────────────────────────────────────────────────
@@ -210,20 +246,18 @@ in
     pulse.enable = true;
   };
 
-  # Enable Thunar and its essential volume/archive plugins
+  # GTK/dconf backend for the Home Manager theme settings (home/gtk.nix).
+  # Thunar is intentionally not installed; Luciole is the file manager.
   programs.dconf.enable = true;
-  programs.xfconf.enable = true;
-  programs.thunar = {
-    enable = true;
-    plugins = with pkgs; [
-      thunar-archive-plugin
-      thunar-volman
-    ];
-  };
 
   # Ensure USB drives automount properly without a desktop environment
   services.gvfs.enable = true;
   services.tumbler.enable = true;
+
+  # Luciole — the Noctalia team's native Wayland file manager. The flake's
+  # NixOS module installs it system-wide; GVfs above provides Trash, remote
+  # folders (sftp/smb/WebDAV) and tumbler provides thumbnails.
+  programs.luciole.enable = true;
 
   services.udisks2.enable = true;
 

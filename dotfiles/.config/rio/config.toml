@@ -29,6 +29,7 @@ hide-if-single = true         # no tab strip until a second tab exists
 strategy = "events"
 # disable-occluded-render = true made that stale-frame bug much worse on mango:
 # Rio skips all rendering while the compositor reports the window as occluded.
+disable-renderer-when-unfocused = false
 
 [developer]
 # enable-fps-counter = true

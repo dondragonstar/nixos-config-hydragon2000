@@ -1,6 +1,6 @@
 # Machine-specific settings for the current laptop.
 # Everything hardware-independent is in ../../modules/common.nix.
-{ config, pkgs, ... }:
+{ config, pkgs, username, ... }:
 
 {
   imports = [
@@ -25,6 +25,40 @@
       # From lspci: NVIDIA 0000:01:00.0, Intel 0000:00:02.0
       intelBusId = "PCI:0:2:0";
       nvidiaBusId = "PCI:1:0:0";
+    };
+  };
+
+  # ─── Lid close: keep running (powerbank mode) ───────────────────────────
+  # By default systemd-logind suspends the laptop when the lid is closed,
+  # which also stops USB power delivery and ends any phone charging. Ignore
+  # the lid switch in every power state so the machine keeps running with the
+  # lid shut:
+  #   on battery          -> HandleLidSwitch
+  #   on AC               -> HandleLidSwitchExternalPower
+  #   with an external
+  #   monitor/dock        -> HandleLidSwitchDocked
+  #
+  # Note: this only ignores the *lid*. Idle/suspend keys still work, and
+  # `systemctl suspend` still suspends on demand.
+  services.logind.settings.Login = {
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+    HandleLidSwitchDocked = "ignore";
+  };
+
+  # With the lid ignored the internal panel would stay lit inside the closed
+  # lid and waste battery, so switch the backlight off while closed and put
+  # the previous level back when the lid opens. lid-backlight.py listens on
+  # the same evdev lid switch (PNP0C0D) that libinput/logind use, so it does
+  # not depend on the compositor. Remove this block if you want the panel to
+  # stay on while the lid is closed.
+  systemd.services.lid-backlight = {
+    description = "Turn the internal panel backlight off while the lid is closed";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.python3}/bin/python3 ${./lid-backlight.py}";
+      Restart = "on-failure";
+      RestartSec = 2;
     };
   };
 
@@ -69,7 +103,7 @@
 
   boot.loader.timeout = 5;
 
-  environment.systemPackages = [ pkgs.efibootmgr ];
+  environment.systemPackages = [ pkgs.efibootmgr pkgs.qemu_kvm ];
 
   boot = {
     consoleLogLevel = 3;
@@ -103,4 +137,9 @@
   # it when reusing this config on another machine: give the new host its own
   # stateVersion matching the release it was installed with.
   system.stateVersion = "26.05";
+
+  # Let the normal user run QEMU/KVM VMs without root (`nixos-rebuild build-vm`,
+  # `qemu-system-x86_64`, `qemu-img`). The kvm group owns /dev/kvm.
+  users.groups.kvm = { };
+  users.users.${username}.extraGroups = [ "kvm" ];
 }
