@@ -40,11 +40,7 @@ rsync -rlptD --delete --no-owner --no-group \
 dotfiles=(
   .config/mango/config.conf
   .config/noctalia/config.toml
-  .config/rio/config.toml
-  .config/rio/themes
   .config/fuzzel/fuzzel.ini
-  .config/ghostty/config
-  .config/ghostty/ryoku-colors
   .config/helix/config.toml
   .config/tmux/ryoku-colors.conf
   .config/starship.toml

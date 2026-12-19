@@ -1,6 +1,11 @@
-# Machine-specific settings for the current laptop.
-# Everything hardware-independent is in ../../modules/common.nix.
-{ config, pkgs, username, ... }:
+# Machine-specific settings for the laptop.
+# Hardware-independent settings live in ../../modules/.
+{
+  config,
+  pkgs,
+  username,
+  ...
+}:
 
 {
   imports = [
@@ -8,18 +13,21 @@
     ./hardware-configuration.nix
   ];
 
-  # ─── NVIDIA dGPU (kept after gaming purge) ──────────────────────────────
-  # RTX 2050 (GA107) hybrid laptop: proprietary (open = false) is the safe
-  # default; nouveau cannot run DXVK and is unstable on this chip.
+  networking.hostName = "nixos"; # must match the flake attribute name
+  time.timeZone = "Asia/Kolkata";
+
+  # The release this machine was first installed with. Never bump this when
+  # upgrading; it only matters for state migrations.
+  system.stateVersion = "26.05";
+
+  # ─── NVIDIA dGPU (RTX 2050 hybrid laptop) ────────────────────────────────
   services.xserver.videoDrivers = [ "nvidia" ];
 
   hardware.nvidia = {
     modesetting.enable = true; # required for Wayland
     open = false;
     package = config.boot.kernelPackages.nvidiaPackages.stable;
-
-    # Hybrid laptop support (suspend/resume)
-    powerManagement.enable = true;
+    powerManagement.enable = true; # suspend/resume
 
     prime = {
       # From lspci: NVIDIA 0000:01:00.0, Intel 0000:00:02.0
@@ -28,30 +36,18 @@
     };
   };
 
-  # ─── Lid close: keep running (powerbank mode) ───────────────────────────
-  # By default systemd-logind suspends the laptop when the lid is closed,
-  # which also stops USB power delivery and ends any phone charging. Ignore
-  # the lid switch in every power state so the machine keeps running with the
-  # lid shut:
-  #   on battery          -> HandleLidSwitch
-  #   on AC               -> HandleLidSwitchExternalPower
-  #   with an external
-  #   monitor/dock        -> HandleLidSwitchDocked
-  #
-  # Note: this only ignores the *lid*. Idle/suspend keys still work, and
-  # `systemctl suspend` still suspends on demand.
+  # ─── Lid close: keep running ─────────────────────────────────────────────
+  # Ignore the lid switch in every power state, so USB power continues and a
+  # phone keeps charging (or `systemctl suspend` still suspends on demand).
   services.logind.settings.Login = {
     HandleLidSwitch = "ignore";
     HandleLidSwitchExternalPower = "ignore";
     HandleLidSwitchDocked = "ignore";
   };
 
-  # With the lid ignored the internal panel would stay lit inside the closed
-  # lid and waste battery, so switch the backlight off while closed and put
-  # the previous level back when the lid opens. lid-backlight.py listens on
-  # the same evdev lid switch (PNP0C0D) that libinput/logind use, so it does
-  # not depend on the compositor. Remove this block if you want the panel to
-  # stay on while the lid is closed.
+  # Since the laptop is not suspended, switch the internal panel backlight off
+  # while the lid is closed (and restore it on open). Remove this block to
+  # leave the panel on with the lid shut.
   systemd.services.lid-backlight = {
     description = "Turn the internal panel backlight off while the lid is closed";
     wantedBy = [ "multi-user.target" ];
@@ -62,56 +58,41 @@
     };
   };
 
+  # ─── QEMU/KVM without root ───────────────────────────────────────────────
+  environment.systemPackages = [
+    pkgs.efibootmgr
+    pkgs.qemu_kvm
+  ];
+  users.groups.kvm = { };
+  users.users.${username}.extraGroups = [ "kvm" ];
+
   # ─── Bootloader: systemd-boot ────────────────────────────────────────────
-  # systemd-boot is a text-only UEFI menu, so there is no second graphical
-  # stage to hand over from: the screen is already black when Plymouth's genix
-  # spin starts. The menu appears for `boot.loader.timeout` seconds; hold
-  # Space while powering on to keep it open, and press "e" on an entry to
-  # edit its kernel command line.
+  # Hold Space while powering on to keep the menu open; "e" edits an entry.
   boot.loader.systemd-boot = {
     enable = true;
     configurationLimit = 5;
-    consoleMode = "max"; # native panel mode, handed to i915/Plymouth
-    editor = true; # rescue hatch: "e" edits an entry
-
-    # Windows is on its own ESP (nvme0n1p1, UUID 8CD9-0CA4) and systemd-boot
-    # can only read the ESP it is installed on, so chain-load it through the
-    # EDK2 UEFI shell instead of using GRUB/os-prober.
-    #
-    # One-time discovery of the handle:
-    #   1. rebuild + reboot, pick "EDK2 UEFI Shell" from the menu
-    #   2. run `map -c`; try `ls HD0xN:\EFI` for each entry
-    #   3. the one containing `Microsoft` is the Windows ESP
-    #   4. boot it by hand with `HD0xN:\EFI\Microsoft\Boot\Bootmgfw.efi`
-    #   5. put that handle in place of the placeholder below and rebuild:
-    #        windows."11".efiDeviceHandle = "HD0xN";
-    #
-    # Until then Windows is still reachable from the firmware boot menu (F12).
+    consoleMode = "max";
+    editor = true; # rescue hatch
+    # Windows lives on another ESP (nvme0n1p1, UUID 8CD9-0CA4), which
+    # systemd-boot cannot read directly. It is reachable from the firmware
+    # boot menu (F12). To chain-load it from systemd-boot, boot the EDK2 UEFI
+    # shell, run `map -c`, find the HD0xN containing \EFI\Microsoft, then set:
+    #   windows."11".efiDeviceHandle = "HD0xN";
     edk2-uefi-shell.enable = true;
-    # windows."11".efiDeviceHandle = "HD0xN";
   };
 
-  # Keep NVRAM untouched (firmware updates wipe it); the boot order is set
-  # manually. After the first switch, put the systemd-boot entry first:
-  #   sudo efibootmgr -o 0000,0002,0003
-  # 0000 = Linux Boot Manager (systemd-boot), 0002 = Windows,
-  # 0003 = NixOS-boot (GRUB, left in place as the rescue entry).
+  # Leave NVRAM alone: put the systemd-boot entry first with
+  # `sudo efibootmgr -o 0000,0002,0003` if needed.
   boot.loader.efi = {
     canTouchEfiVariables = false;
     efiSysMountPoint = "/boot";
   };
-
   boot.loader.timeout = 5;
 
-  environment.systemPackages = [ pkgs.efibootmgr pkgs.qemu_kvm ];
-
+  # ─── Boot splash (Plymouth) ──────────────────────────────────────────────
   boot = {
     consoleLogLevel = 3;
-    initrd.verbose = false;
-    # Load the Intel KMS driver in the initrd so the display is already on
-    # i915 before plymouthd starts. Otherwise simpledrm owns the screen
-    # first and i915 takes over mid-splash (screen off/on + stale bootloader
-    # framebuffer flashes).
+    # Load i915 early so simpledrm does not own the screen before Plymouth.
     initrd.kernelModules = [ "i915" ];
     kernelParams = [
       "quiet"
@@ -123,23 +104,8 @@
       enable = true;
       theme = "genix";
       themePackages = [
-        (pkgs.callPackage ../../plymouth-theme-genix.nix { })
+        (pkgs.callPackage ../../pkgs/plymouth-theme-genix.nix { })
       ];
     };
   };
-
-  networking.hostName = "nixos"; # Define your hostname.
-
-  # Set your time zone.
-  time.timeZone = "Asia/Kolkata";
-
-  # This is the first NixOS version installed on this machine. Do not change
-  # it when reusing this config on another machine: give the new host its own
-  # stateVersion matching the release it was installed with.
-  system.stateVersion = "26.05";
-
-  # Let the normal user run QEMU/KVM VMs without root (`nixos-rebuild build-vm`,
-  # `qemu-system-x86_64`, `qemu-img`). The kvm group owns /dev/kvm.
-  users.groups.kvm = { };
-  users.users.${username}.extraGroups = [ "kvm" ];
 }

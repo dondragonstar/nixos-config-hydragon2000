@@ -1,3 +1,5 @@
 result
 result-*
 *.bak
+*.bak-*
+*.retired-*

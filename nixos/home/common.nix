@@ -1,108 +1,91 @@
-{ config, pkgs, inputs, username, ... }:
+{
+  config,
+  pkgs,
+  inputs,
+  username,
+  ...
+}:
 
 {
   imports = [
     ./gtk.nix
-    inputs.zen-browser.homeModules.default
   ];
+
   home.username = username;
   home.homeDirectory = "/home/${username}";
-  home.stateVersion = "26.05";
+  home.stateVersion = "26.05"; # keep at the release you first installed with
 
-  # AyuGram Desktop — built from upstream source via its own flake (ahead of
-  # the nixpkgs telegram-desktop override). The matching binary cache is set up
-  # in modules/common.nix.
+  # ─── User packages ───────────────────────────────────────────────────────
   home.packages = [
+    # AyuGram (built via its flake; cache configured in modules/common.nix).
     inputs.ayugram-desktop.packages.${pkgs.system}.default
+
+    # Google Antigravity IDE and CLI.
+    inputs.antigravity-flake.packages.${pkgs.system}.antigravity-ide
+    inputs.antigravity-flake.packages.${pkgs.system}.antigravity-cli
   ];
 
-  # ~/.local/bin holds nixos-publish and the mango helper scripts.
+  # ~/.local/bin holds mango helper scripts.
   home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 
-  # Future dark cursor theme. The same theme is also packaged in
-  # modules/common.nix (systemPackages) so the greeter and system apps can use
-  # it; both take their files from future-cursors/dist, i.e. the exact same
-  # store path.
+  # Same cursor theme as the system (pkgs/future-cursors.nix).
   home.pointerCursor = {
+    enable = true;
     gtk.enable = true;
     x11.enable = true;
     name = "Future-cursors";
     size = 32;
-    package = pkgs.runCommand "future-cursors" {
-      preferLocalBuild = true;
-      allowSubstitutes = false;
-    } ''
-      mkdir -p $out/share/icons
-      cp -r ${../future-cursors/dist} $out/share/icons/Future-cursors
-    '';
+    package = pkgs.callPackage ../pkgs/future-cursors.nix { };
   };
 
+  # ─── Programs ────────────────────────────────────────────────────────────
   programs.git.enable = true;
 
-  # direnv + nix-direnv: `cd` into a project with a .envrc and the devShell
-  # loads automatically. This is the Day 17 habit.
+  # `cd` into a project with .envrc loads its devShell automatically.
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
     silent = true;
   };
 
-  # Optional: ActivityWatch (automatic time tracking for the Sunday review).
-  # It is an HM module, not a NixOS module. On Wayland the window watcher is
-  # limited, so start with the AFK watcher and check:
-  #   systemctl --user status 'activitywatch*'
-  # services.activitywatch = {
-  #   enable = true;
-  #   watchers.aw-watcher-afk = { };
-  # };
-
-  # ─── Default applications ────────────────────────────────────────────────
-  # Luciole is the file manager; Thunar is not installed. Home Manager now
-  # owns ~/.config/mimeapps.list (the old runtime-written file is backed up
-  # as mimeapps.list.backup on the next switch).
-  #
-  # The browser/chat entries reproduce what Zen, Vesktop and AyuGram had
-  # written at runtime, so enabling this does not silently drop them.
-  # AyuGram's desktop-file names are generated at runtime, hence the suffixes.
+  # Default applications (~/.config/mimeapps.list).
   xdg.mimeApps = {
     enable = true;
     defaultApplications = {
       "inode/directory" = "dev.noctalia.luciole.desktop";
       "x-scheme-handler/file" = "dev.noctalia.luciole.desktop";
 
-      "x-scheme-handler/http" = "zen-beta.desktop";
-      "x-scheme-handler/https" = "zen-beta.desktop";
-      "x-scheme-handler/chrome" = "zen-beta.desktop";
-      "text/html" = "zen-beta.desktop";
-      "application/x-extension-htm" = "zen-beta.desktop";
-      "application/x-extension-html" = "zen-beta.desktop";
-      "application/x-extension-shtml" = "zen-beta.desktop";
-      "application/xhtml+xml" = "zen-beta.desktop";
-      "application/x-extension-xhtml" = "zen-beta.desktop";
-      "application/x-extension-xht" = "zen-beta.desktop";
+      "x-scheme-handler/http" = "helium.desktop";
+      "x-scheme-handler/https" = "helium.desktop";
+      "x-scheme-handler/chrome" = "helium.desktop";
+      "text/html" = "helium.desktop";
+      "application/x-extension-htm" = "helium.desktop";
+      "application/x-extension-html" = "helium.desktop";
+      "application/x-extension-shtml" = "helium.desktop";
+      "application/xhtml+xml" = "helium.desktop";
+      "application/x-extension-xhtml" = "helium.desktop";
+      "application/x-extension-xht" = "helium.desktop";
       "text/markdown" = "Helix.desktop";
       "video/x-matroska" = "vlc.desktop";
       "image/gif" = "vlc.desktop";
-      "image/png" = "zen-beta.desktop";
+      "image/png" = "helium.desktop";
       "x-scheme-handler/discord" = "vesktop.desktop";
       "x-scheme-handler/tg" = "userapp-AyuGram Desktop-0U4OZ3.desktop";
       "x-scheme-handler/tonsite" = "userapp-AyuGram Desktop-VUXOZ3.desktop";
     };
   };
 
+  # ─── Shell ───────────────────────────────────────────────────────────────
   programs.bash = {
     enable = true;
-    shellAliases = {
-      willthiswork = "echo This does work!";
-    };
     initExtra = ''
-      # Local helper scripts: nixos-publish, mango-bar-fullscreen, ...
+      # Helper scripts in ~/.local/bin (nixos-publish, mango-*, ...).
       case ":$PATH:" in
         *":$HOME/.local/bin:"*) ;;
         *) export PATH="$HOME/.local/bin:$PATH" ;;
       esac
 
-      # Rebuild; only if it succeeds, snapshot /etc/nixos into ~/nixos-config.
+      # Rebuild the system; on success snapshot /etc/nixos into ~/nixos-config.
       flakeswitch() {
         local attr
         attr="$(hostname)"
@@ -110,35 +93,34 @@
         "$HOME/.local/bin/nixos-publish"
       }
 
+      # Edit the config quickly: dotnix common|desktop|packages|host|home|gtk|flake
       dotnix() {
+        local file
         case "$1" in
-          common)
-            sudo hx /etc/nixos/modules/common.nix
-            ;;
-          host)
-            sudo hx /etc/nixos/hosts/laptop/default.nix
-            ;;
-          home)
-            sudo hx /etc/nixos/home/common.nix
-            ;;
-          flake)
-            sudo hx /etc/nixos/flake.nix
-            ;;
+          common)   file=modules/common.nix ;;
+          desktop)  file=modules/desktop.nix ;;
+          packages) file=modules/packages.nix ;;
+          host)     file=hosts/laptop/default.nix ;;
+          home)     file=home/common.nix ;;
+          gtk)      file=home/gtk.nix ;;
+          flake)    file=flake.nix ;;
           *)
-            echo "Usage: dotnix [common|host|home|flake]"
+            echo "Usage: dotnix [common|desktop|packages|host|home|gtk|flake]"
+            return 1
             ;;
         esac
+        sudo hx "/etc/nixos/$file"
       }
     '';
   };
-  
-  programs.zen-browser = {
-    enable = true;
-  };
-  
+
+  # ─── Helix editor (+ Nix language support) ───────────────────────────────
   programs.helix = {
     enable = true;
-    extraPackages = [ pkgs.nixd pkgs.nixfmt ];
+    extraPackages = [
+      pkgs.nixd
+      pkgs.nixfmt
+    ];
     languages = {
       language = [
         {
@@ -146,27 +128,22 @@
           auto-format = true;
         }
       ];
-      language-server = {
-        nixd = {
-          command = "nixd";
-          args = [ "--semantic-tokens=true" ];
-          config.nixd =
-            let
-              # This flake (was previously a copy-pasted path from someone
-              # else's machine, /home/brisingr/nixos-config, which made helix
-              # report errors for every option lookup).
-              myFlake = "(builtins.getFlake (toString /etc/nixos))";
-              nixosOpts = "${myFlake}.nixosConfigurations.nixos.options";
-            in
-            {
-              nixpkgs.expr = "import ${myFlake}.inputs.nixpkgs { }";
-              formatting.command = [ "nixfmt" ];
-              options = {
-                nixos.expr = nixosOpts;
-                home-manager.expr = "${nixosOpts}.home-manager.users.type.getSubOptions []";
-              };
+      language-server.nixd = {
+        command = "nixd";
+        args = [ "--semantic-tokens=true" ];
+        config.nixd =
+          let
+            myFlake = "(builtins.getFlake (toString /etc/nixos))";
+            nixosOpts = "${myFlake}.nixosConfigurations.nixos.options";
+          in
+          {
+            nixpkgs.expr = "import ${myFlake}.inputs.nixpkgs { }";
+            formatting.command = [ "nixfmt" ];
+            options = {
+              nixos.expr = nixosOpts;
+              home-manager.expr = "${nixosOpts}.home-manager.users.type.getSubOptions []";
             };
-        };
+          };
       };
     };
   };

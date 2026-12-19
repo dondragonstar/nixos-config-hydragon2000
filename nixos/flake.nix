@@ -3,63 +3,80 @@
 
   inputs = {
 
-    nixpkgs.url = "nixpkgs/nixos-26.05";
+    nixpkgs.url = "nixpkgs/nixos-26.11";
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
-
+    # ─── Third-party flakes ──────────────────────────────────────────────
     mangowm = {
       url = "github:mangowm/mango";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # AyuGram Desktop. Deliberately does NOT follow our nixpkgs: the flake's
-    # build needs `minizip-ng-compat`, which nixpkgs 26.05 no longer provides
-    # (the source build fails to evaluate otherwise). Letting it use its own
-    # pinned nixpkgs also means we get its prebuilt binary from the
-    # ayugram-desktop.cachix.org cache instead of compiling Telegram locally.
-    ayugram-desktop = {
-      url = "github:ndfined-crp/ayugram-desktop";
-      # Pin the nixpkgs revision from AyuGram's own flake.lock so the prebuilt
-      # package in ayugram-desktop.cachix.org matches exactly; using a newer
-      # nixpkgs would change the derivation and force a long local build.
-      inputs.nixpkgs.url = "github:nixos/nixpkgs/78cc855faf4382e44b781c23bf9f456b924ef0e2";
-    };
-
-    # Luciole — the Noctalia team's own native Wayland file manager.
-    # Deliberately does NOT follow our nixpkgs: the `cachix` branch points at
-    # the newest commit CI has already built against its own unstable nixpkgs,
-    # so installing/updating uses prebuilt binaries instead of compiling.
+    # Noctalia team's Wayland file manager. Uses its own nixpkgs because the
+    # `cachix` branch is prebuilt against unstable by CI.
     luciole = {
       url = "github:noctalia-dev/luciole/cachix";
     };
 
+    helium = {
+      url = "github:schembriaiden/helium-browser-nix-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Keeps its own pinned nixpkgs on purpose: the prebuilt binary in
+    # ayugram-desktop.cachix.org matches exactly that revision.
+    ayugram-desktop = {
+      url = "github:ndfined-crp/ayugram-desktop";
+      inputs.nixpkgs.url = "github:nixos/nixpkgs/78cc855faf4382e44b781c23bf9f456b924ef0e2";
+    };
+
+    # Packages that track unstable, kept separate from the system release.
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    antigravity-flake = {
+      url = "github:Hy4ri/antigravity-flake";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, ... }@inputs:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      home-manager,
+      ...
+    }@inputs:
     let
       # One NixOS configuration per folder under hosts/.
-      # `system` can be overridden per host if the second machine is not
-      # x86_64-linux.
-      mkHost = { hostDir, username, system ? "x86_64-linux" }:
+      mkHost =
+        {
+          hostDir,
+          username,
+          system ? "x86_64-linux",
+        }:
         nixpkgs.lib.nixosSystem {
           inherit system;
-          # Available to every NixOS module in this host.
-          specialArgs = { inherit username; };
+          # Passed to every module in this host.
+          specialArgs = { inherit username inputs; };
           modules = [
+            # Shared system configuration.
             ./modules/common.nix
+            ./modules/desktop.nix
+            ./modules/packages.nix
+
+            # This machine's settings.
             (./hosts + "/${hostDir}/default.nix")
+
+            # Third-party modules.
             inputs.mangowm.nixosModules.mango
             inputs.luciole.nixosModules.default
             home-manager.nixosModules.home-manager
+
+            # User configuration (Home Manager).
             {
               home-manager = {
                 useGlobalPkgs = true;
@@ -74,40 +91,14 @@
     in
     {
       nixosConfigurations = {
-        # Keep the old attribute name so `--flake /etc/nixos#nixos` and the
-        # `flakeswitch` alias keep working unchanged.
-        nixos = mkHost { hostDir = "laptop"; username = "hydragon2000"; };
-
-        # After installing NixOS on the second PC and copying its generated
-        # hardware-configuration.nix into hosts/desktop/, uncomment this:
-        # desktop = mkHost { hostDir = "desktop"; };
-      };
-
-      # `nix develop` in this repo: the tools used by the 28-day lab.
-      devShells.x86_64-linux.default =
-        let
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        in
-        pkgs.mkShell {
-          packages = with pkgs; [
-            nixd
-            nixfmt
-            jq
-            nix-tree
-            nix-output-monitor
-            nix-index
-            comma
-          ];
-          shellHook = ''
-            echo "nix lab shell — try: nix eval --expr '1 + 1'"
-          '';
+        # Attribute name = hostname, so `--flake /etc/nixos#$(hostname)` works.
+        nixos = mkHost {
+          hostDir = "laptop";
+          username = "hydragon2000";
         };
+      };
 
       # `nix fmt` uses this.
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt;
-
-      # Uncomment on Day 18 to make `nix flake check` actually build the system:
-      # checks.x86_64-linux.system =
-      #   self.nixosConfigurations.nixos.config.system.build.toplevel;
     };
 }
