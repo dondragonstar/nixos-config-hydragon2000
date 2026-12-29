@@ -4,12 +4,14 @@
 
 let
   future-cursors = pkgs.callPackage ../pkgs/future-cursors.nix { };
-  orbital-sddm-theme = pkgs.callPackage ../pkgs/orbital-sddm-theme.nix { };
+  unstable = import inputs.nixpkgs-unstable {
+    system = pkgs.system;
+    config.allowUnfree = true;
+  };
 in
 {
   environment.systemPackages = with pkgs; [
     future-cursors
-    orbital-sddm-theme
 
     # ─── Everyday tools ──────────────────────────────────────────────────
     kitty
@@ -26,12 +28,14 @@ in
     rustc
     cargo
     gcc
+    nix-search-cli
 
     # ─── Desktop applications ────────────────────────────────────────────
     adwaita-icon-theme
     gnome-themes-extra
     power-profiles-daemon
-    noctalia
+    # noctalia is now enabled via programs.noctalia in modules/desktop.nix
+    unstable.luciole # file manager (newer than 26.11 has)
     udiskie
     polkit_gnome
     lxsession
@@ -43,6 +47,9 @@ in
     xwayland-satellite
     android-tools
     inputs.helium.packages.${pkgs.system}.default
+    (inputs.zapfast.packages.${pkgs.system}.default.overrideAttrs (_: {
+      doCheck = false;
+    })) # Zapfast whatsapp
 
     # GUI sudo prompt for scripts/agents without a terminal:
     #   sudo-gui <cmd>   pops up a password dialog and runs <cmd> as root.

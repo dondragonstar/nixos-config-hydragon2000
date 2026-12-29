@@ -42,25 +42,10 @@
   };
 
   # ─── Nix settings ────────────────────────────────────────────────────────
-  nix.settings = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
-
-    # Third-party binary caches (the daemon ignores caches a flake asks for,
-    # so they must be trusted here):
-    #   ayugram-desktop -> prebuilt AyuGram
-    #   noctalia        -> Noctalia + Luciole
-    extra-substituters = [
-      "https://ayugram-desktop.cachix.org"
-      "https://noctalia.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      "ayugram-desktop.cachix.org-1:AZ5EqHrJsAKL5YkZYLPEsb1FdD9QlypUwQ0REcJftgA="
-      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-    ];
-  };
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
 
   nixpkgs.config.allowUnfree = true;
 
@@ -71,6 +56,9 @@
     options = "--delete-older-than 7d";
   };
 
+  # Enabling deduplication in the nix store.
+  nix.settings.auto-optimise-store = true;
+  
   # Lets binaries downloaded outside Nix (e.g. curl installers) run here.
   programs.nix-ld.enable = true;
 

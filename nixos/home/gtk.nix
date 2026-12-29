@@ -1,4 +1,4 @@
-# GTK look: dark base, blue accents, Papirus icons with blue folders.
+# GTK look: dark base, blue accents, Colloid icons that follow the palette.
 { pkgs, ... }:
 
 {
@@ -10,10 +10,11 @@
       package = pkgs.adw-gtk3;
     };
 
-    # Papirus icons with blue folders, recolored at build time.
+    # Colloid declares FollowsColorScheme=true, so apps that support it
+    # (Luciole) recolour folders/icons from the active palette (Noctalia).
     iconTheme = {
-      name = "Papirus-Dark";
-      package = pkgs.papirus-icon-theme.override { color = "blue"; };
+      name = "Colloid-Dark";
+      package = pkgs.colloid-icon-theme;
     };
 
     # Catppuccin Mocha blue as the accent colour.
@@ -28,6 +29,6 @@
   dconf.settings."org/gnome/desktop/interface" = {
     color-scheme = "prefer-dark";
     gtk-theme = "adw-gtk3-dark";
-    icon-theme = "Papirus-Dark";
+    icon-theme = "Colloid-Dark";
   };
 }

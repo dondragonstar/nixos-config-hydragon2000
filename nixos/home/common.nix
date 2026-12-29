@@ -6,6 +6,12 @@
   ...
 }:
 
+let
+  unstable = import inputs.nixpkgs-unstable {
+    system = pkgs.system;
+    config.allowUnfree = true;
+  };
+in
 {
   imports = [
     ./gtk.nix
@@ -17,12 +23,12 @@
 
   # ─── User packages ───────────────────────────────────────────────────────
   home.packages = [
-    # AyuGram (built via its flake; cache configured in modules/common.nix).
-    inputs.ayugram-desktop.packages.${pkgs.system}.default
+    # AyuGram (from nixpkgs).
+    pkgs.ayugram-desktop
 
-    # Google Antigravity IDE and CLI.
-    inputs.antigravity-flake.packages.${pkgs.system}.antigravity-ide
-    inputs.antigravity-flake.packages.${pkgs.system}.antigravity-cli
+    # Google Antigravity IDE and CLI (newer than 26.11, from unstable).
+    unstable.antigravity-ide
+    unstable.antigravity-cli
   ];
 
   # ~/.local/bin holds mango helper scripts.

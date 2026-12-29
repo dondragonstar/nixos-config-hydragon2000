@@ -9,7 +9,7 @@ flake.lock                exact pinned versions of those inputs (do not edit by 
 
 modules/                  NixOS (system-wide) settings shared by every host
   common.nix              account, locale, networking, Nix settings
-  desktop.nix             SDDM login, Mango compositor, audio, Bluetooth, ...
+  desktop.nix             Noctalia Greeter (greetd), Mango/Umbriel, audio, Bluetooth, ...
   packages.nix            system packages, fonts, helper scripts
   sudo-askpass.sh         password dialog used by `sudo-gui`
 
@@ -24,7 +24,6 @@ hosts/laptop/             settings only for this machine
 
 pkgs/                     small custom packages built from the files in assets/
   future-cursors.nix      cursor theme
-  orbital-sddm-theme.nix  SDDM login theme
   plymouth-theme-genix.nix  boot splash theme
 
 assets/                   data files (cursors, images) used by pkgs/

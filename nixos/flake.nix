@@ -2,7 +2,8 @@
   description = "NixOS configuration";
 
   inputs = {
-
+    # The NixOS release to follow. To upgrade, change 26.11 -> the next
+    # release here and in home-manager below, then run `nix flake update`.
     nixpkgs.url = "nixpkgs/nixos-26.11";
 
     home-manager = {
@@ -11,36 +12,28 @@
     };
 
     # ─── Third-party flakes ──────────────────────────────────────────────
+    # Mango compositor: the flake tracks nightly and includes its NixOS
+    # module (nixpkgs only has the older stable 0.19.4).
     mangowm = {
       url = "github:mangowm/mango";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Noctalia team's Wayland file manager. Uses its own nixpkgs because the
-    # `cachix` branch is prebuilt against unstable by CI.
-    luciole = {
-      url = "github:noctalia-dev/luciole/cachix";
-    };
-
+    # Helium browser is not packaged in nixpkgs.
     helium = {
       url = "github:schembriaiden/helium-browser-nix-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Keeps its own pinned nixpkgs on purpose: the prebuilt binary in
-    # ayugram-desktop.cachix.org matches exactly that revision.
-    ayugram-desktop = {
-      url = "github:ndfined-crp/ayugram-desktop";
-      inputs.nixpkgs.url = "github:nixos/nixpkgs/78cc855faf4382e44b781c23bf9f456b924ef0e2";
+    # Zapfast Whatsapp client
+    zapfast = {
+      url = "github:crmne/zapfast";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Packages that track unstable, kept separate from the system release.
+    # Newer packages than the 26.11 release has: Luciole (file manager) and
+    # Antigravity (IDE + CLI). Their binaries are in cache.nixos.org.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-
-    antigravity-flake = {
-      url = "github:Hy4ri/antigravity-flake";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
-    };
   };
 
   outputs =
@@ -73,7 +66,6 @@
 
             # Third-party modules.
             inputs.mangowm.nixosModules.mango
-            inputs.luciole.nixosModules.default
             home-manager.nixosModules.home-manager
 
             # User configuration (Home Manager).

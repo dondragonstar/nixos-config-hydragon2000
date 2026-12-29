@@ -47,6 +47,14 @@ builtin         = "Eldritch"
 wallpaper_scheme = "m3-content"
 pure_black_dark = true
 
+# Push the Noctalia palette (including the m3-content wallpaper scheme above)
+# into other apps. "luciole" writes ~/.config/luciole/colors.toml.
+[theme.templates]
+enable_builtin_templates   = true
+enable_community_templates = true
+builtin_ids                = [ "luciole", "btop", "kitty" ]
+community_ids              = [ "opencode", "fuzzel" ]
+
 # ── Bars ──────────────────────────────────────────────────────────────────────
 # Two bars:
 #   main  — vertical strip down the left edge
@@ -58,7 +66,7 @@ order = ["main"]
 [bar.main]
 position           = "top"
 layer              = "overlay"
-thickness          = 42
+thickness          = 32
 background_opacity = 1.0
 radius             = 0
 radius_top_left    = 0
@@ -204,3 +212,8 @@ radius              = 16
 margin_ends         = 0
 margin_edge         = 0
 pinned              = []
+
+# ── Greeter sync ──────────────────────────────────────────────────────────────
+# Keep the Noctalia Greeter wallpaper/palette in step with this shell.
+[shell.greeter_sync]
+auto_sync = true
